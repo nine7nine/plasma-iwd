@@ -6,6 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 
+import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
@@ -222,7 +223,13 @@ PlasmaComponents.Page {
 
             PlasmaComponents.ToolButton {
                 icon.name: "configure"
-                onClicked: Plasmoid.internalAction("configure").trigger()
+                visible: Plasmoid.hasConfigurationInterface
+                onClicked: {
+                    const action = Plasmoid.internalAction("configure");
+                    if (action) {
+                        action.trigger();
+                    }
+                }
                 PlasmaComponents.ToolTip { text: i18n("Configure…") }
             }
         }
