@@ -106,6 +106,30 @@ void IwdStation::connectHidden(const QString &ssid)
                      QStringLiteral("Connect to hidden network %1").arg(ssid));
 }
 
+void IwdStation::refreshDiagnostics()
+{
+    // GetDiagnostics is only valid while connected, and the StationDiagnostic
+    // interface only exists if the driver supports it.
+    if (!connected() || !m_om->hasInterface(m_path, QString::fromLatin1(Iwd::IfaceStationDiagnostic))) {
+        return;
+    }
+
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        m_om->service(), m_path, QString::fromLatin1(Iwd::IfaceStationDiagnostic),
+        QStringLiteral("GetDiagnostics"));
+
+    auto *watcher = new QDBusPendingCallWatcher(m_om->bus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        QDBusPendingReply<QVariantMap> reply = *w;
+        if (reply.isError()) {
+            return;
+        }
+        m_diagnostics = reply.value();
+        Q_EMIT diagnosticsChanged();
+    });
+}
+
 void IwdStation::updateNetworkConnectionState()
 {
     m_networks->setConnectionState(connectedNetworkPath(), connecting());
@@ -211,6 +235,10 @@ void IwdStation::onPropertiesChanged(const QString &path, const QString &iface,
         updateNetworkConnectionState();
         if (state() == QLatin1String("disconnected")) {
             setSignalLevel(-1);
+            if (!m_diagnostics.isEmpty()) {
+                m_diagnostics.clear();
+                Q_EMIT diagnosticsChanged();
+            }
         }
     }
 

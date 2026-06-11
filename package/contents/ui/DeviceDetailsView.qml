@@ -1,6 +1,10 @@
 /*
- *  plasma-iwd — device details, mode switching and diagnostics.
+ *  plasma-iwd — connection dashboard + device details / mode switching.
  *  Copyright 2026 and contributors — GPL-3.0-or-later
+ *
+ *  The top card shows live link diagnostics (RSSI, Tx/Rx rate, band, 802.11
+ *  mode, cipher, uptime) polled from iwd's StationDiagnostic while this view is
+ *  visible and connected. Below it: interface/adapter info and mode switching.
  */
 
 import QtQuick
@@ -15,14 +19,18 @@ PlasmaComponents.ScrollView {
 
     property var device
     property var station
-    property var diagnostics: ({})
 
-    Connections {
-        target: scroll.device
-        ignoreUnknownSignals: true
-        function onDiagnosticsReady(data) {
-            scroll.diagnostics = data;
-        }
+    readonly property var diag: (station && station.connected) ? station.diagnostics : ({})
+    property bool showRaw: false
+
+    // Poll live diagnostics ~every 2s, but only while this page is on-screen and
+    // connected — no wakeups when the popup is collapsed or on another tab.
+    Timer {
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: scroll.visible && station && station.connected
+        onTriggered: if (station) station.refreshDiagnostics()
     }
 
     function modeLabel(mode) {
@@ -32,6 +40,25 @@ PlasmaComponents.ScrollView {
         case "ad-hoc": return i18n("Ad-hoc");
         default: return mode;
         }
+    }
+    function band(freq) {
+        if (!freq) return "";
+        if (freq < 2500) return i18n("2.4 GHz");
+        if (freq < 5925) return i18n("5 GHz");
+        return i18n("6 GHz");
+    }
+    function mbps(rate) {           // iwd reports bitrate in units of 100 kbit/s
+        return (rate && rate > 0) ? i18n("%1 Mbps", Math.round(rate / 10)) : "—";
+    }
+    function duration(sec) {
+        if (sec === undefined || sec === null) return "";
+        sec = Math.floor(sec);
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return i18n("%1h %2m", h, m);
+        if (m > 0) return i18n("%1m %2s", m, s);
+        return i18n("%1s", s);
     }
 
     contentItem: Flickable {
@@ -47,6 +74,122 @@ PlasmaComponents.ScrollView {
             width: flick.width - Kirigami.Units.largeSpacing * 2
             spacing: Kirigami.Units.largeSpacing
 
+            // ---- live connection card -------------------------------------
+            Rectangle {
+                Layout.fillWidth: true
+                visible: station && station.connected
+                implicitHeight: card.implicitHeight + Kirigami.Units.largeSpacing * 2
+                radius: Kirigami.Units.cornerRadius
+                color: Kirigami.Theme.backgroundColor
+                border.color: Kirigami.ColorUtils.linearInterpolation(
+                    Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.15)
+                border.width: 1
+                Kirigami.Theme.colorSet: Kirigami.Theme.View
+
+                ColumnLayout {
+                    id: card
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    // header: signal glyph + SSID + band/channel
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            implicitWidth: Kirigami.Units.iconSizes.medium
+                            implicitHeight: Kirigami.Units.iconSizes.medium
+                            source: {
+                                const names = ["network-wireless-signal-excellent",
+                                               "network-wireless-signal-good",
+                                               "network-wireless-signal-ok",
+                                               "network-wireless-signal-weak",
+                                               "network-wireless-signal-none"];
+                                const lvl = (station && station.signalLevel >= 0 && station.signalLevel <= 4)
+                                            ? station.signalLevel : 1;
+                                return names[lvl];
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 3
+                                elide: Text.ElideRight
+                                text: station ? station.connectedNetworkName : ""
+                            }
+                            PlasmaExtras.DescriptiveLabel {
+                                Layout.fillWidth: true
+                                font: Kirigami.Theme.smallFont
+                                text: {
+                                    var parts = [];
+                                    if (scroll.diag.Frequency) parts.push(scroll.band(scroll.diag.Frequency));
+                                    if (scroll.diag.Channel) parts.push(i18n("ch %1", scroll.diag.Channel));
+                                    if (scroll.diag.RxMode) parts.push(scroll.diag.RxMode);
+                                    return parts.join(" · ");
+                                }
+                            }
+                        }
+                    }
+
+                    Kirigami.Separator { Layout.fillWidth: true }
+
+                    // stat grid
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        rowSpacing: Kirigami.Units.smallSpacing
+                        columnSpacing: Kirigami.Units.largeSpacing
+
+                        // download / upload link rate
+                        StatCell {
+                            label: i18n("Receive")
+                            value: scroll.mbps(scroll.diag.RxBitrate)
+                            icon: "go-down-symbolic"
+                        }
+                        StatCell {
+                            label: i18n("Transmit")
+                            value: scroll.mbps(scroll.diag.TxBitrate)
+                            icon: "go-up-symbolic"
+                        }
+                        StatCell {
+                            label: i18n("Signal")
+                            value: (scroll.diag.RSSI !== undefined)
+                                   ? i18n("%1 dBm", scroll.diag.RSSI) : "—"
+                            icon: "network-wireless-signal-good-symbolic"
+                        }
+                        StatCell {
+                            label: i18n("Connected for")
+                            value: scroll.duration(scroll.diag.ConnectedTime)
+                            icon: "chronometer-symbolic"
+                        }
+                    }
+
+                    // security + BSSID, full width
+                    Kirigami.FormLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("Security:")
+                            visible: scroll.diag.Security !== undefined
+                            text: {
+                                var s = scroll.diag.Security || "";
+                                if (scroll.diag.PairwiseCipher) s += " · " + scroll.diag.PairwiseCipher;
+                                return s;
+                            }
+                        }
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("Access point:")
+                            visible: scroll.diag.ConnectedBss !== undefined
+                            font.family: "monospace"
+                            text: scroll.diag.ConnectedBss || ""
+                        }
+                    }
+                }
+            }
+
+            // ---- device / adapter form ------------------------------------
             Kirigami.FormLayout {
                 Layout.fillWidth: true
                 visible: scroll.device !== null
@@ -57,6 +200,7 @@ PlasmaComponents.ScrollView {
                 }
                 PlasmaComponents.Label {
                     Kirigami.FormData.label: i18n("MAC address:")
+                    font.family: "monospace"
                     text: scroll.device ? scroll.device.address : ""
                 }
                 PlasmaComponents.ComboBox {
@@ -98,27 +242,26 @@ PlasmaComponents.ScrollView {
                 }
             }
 
-            RowLayout {
+            // ---- raw diagnostics (power users) ----------------------------
+            PlasmaComponents.Button {
                 Layout.fillWidth: true
-                visible: scroll.device && scroll.device.canDiagnose
-                PlasmaComponents.Button {
-                    text: i18n("Refresh diagnostics")
-                    icon.name: "documentinfo"
-                    onClicked: scroll.device.requestDiagnostics()
-                }
+                visible: station && station.connected && rawRepeater.count > 0
+                flat: true
+                checkable: true
+                checked: scroll.showRaw
+                icon.name: scroll.showRaw ? "arrow-down" : "arrow-right"
+                text: i18n("All diagnostics")
+                onToggled: scroll.showRaw = checked
             }
-
-            // Diagnostics key/value dump.
             Kirigami.FormLayout {
                 Layout.fillWidth: true
-                visible: diagRepeater.count > 0
-
+                visible: scroll.showRaw && station && station.connected
                 Repeater {
-                    id: diagRepeater
+                    id: rawRepeater
                     model: {
                         const out = [];
-                        for (const key in scroll.diagnostics) {
-                            out.push({ "key": key, "value": String(scroll.diagnostics[key]) });
+                        for (const key in scroll.diag) {
+                            out.push({ "key": key, "value": String(scroll.diag[key]) });
                         }
                         return out;
                     }
@@ -129,6 +272,32 @@ PlasmaComponents.ScrollView {
                         Layout.maximumWidth: Kirigami.Units.gridUnit * 12
                     }
                 }
+            }
+        }
+    }
+
+    // Small labelled stat with an icon, used in the connection card grid.
+    component StatCell: RowLayout {
+        property string label
+        property string value
+        property string icon
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+        Kirigami.Icon {
+            source: icon
+            implicitWidth: Kirigami.Units.iconSizes.small
+            implicitHeight: Kirigami.Units.iconSizes.small
+            opacity: 0.7
+        }
+        ColumnLayout {
+            spacing: 0
+            PlasmaExtras.DescriptiveLabel {
+                text: label
+                font: Kirigami.Theme.smallFont
+            }
+            PlasmaComponents.Label {
+                text: value
+                font.weight: Font.Bold
             }
         }
     }
