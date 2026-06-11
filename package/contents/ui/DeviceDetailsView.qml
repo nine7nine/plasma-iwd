@@ -23,14 +23,19 @@ PlasmaComponents.ScrollView {
     readonly property var diag: (station && station.connected) ? station.diagnostics : ({})
     property bool showRaw: false
 
-    // Poll live diagnostics ~every 2s, but only while this page is on-screen and
-    // connected — no wakeups when the popup is collapsed or on another tab.
+    readonly property var net: (station && station.connected && device) ? device.networkConfig : ({})
+
+    // Poll live diagnostics + network config ~every 2s, but only while this page
+    // is on-screen and connected — no wakeups when collapsed or on another tab.
     Timer {
         interval: 2000
         repeat: true
         triggeredOnStart: true
         running: scroll.visible && station && station.connected
-        onTriggered: if (station) station.refreshDiagnostics()
+        onTriggered: {
+            if (station) station.refreshDiagnostics();
+            if (device) device.refreshNetworkConfig();
+        }
     }
 
     function modeLabel(mode) {
@@ -184,6 +189,32 @@ PlasmaComponents.ScrollView {
                             visible: scroll.diag.ConnectedBss !== undefined
                             font.family: "monospace"
                             text: scroll.diag.ConnectedBss || ""
+                        }
+
+                        Kirigami.Separator { Kirigami.FormData.isSection: true }
+
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("IP address:")
+                            visible: text.length > 0
+                            font.family: "monospace"
+                            text: scroll.net.ipv4 || ""
+                        }
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("IPv6:")
+                            visible: text.length > 0
+                            font.family: "monospace"
+                            text: scroll.net.ipv6 || ""
+                        }
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("Gateway:")
+                            visible: text.length > 0
+                            font.family: "monospace"
+                            text: scroll.net.gateway || ""
+                        }
+                        PlasmaComponents.Label {
+                            Kirigami.FormData.label: i18n("DNS:")
+                            visible: text.length > 0
+                            text: scroll.net.dns || ""
                         }
                     }
                 }

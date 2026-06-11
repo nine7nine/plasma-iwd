@@ -11,6 +11,62 @@
 
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QFile>
+#include <QHostAddress>
+#include <QNetworkInterface>
+#include <QTextStream>
+
+namespace {
+
+// Default IPv4 gateway for `iface`, read from the kernel routing table.
+// /proc/net/route stores the gateway as a little-endian hex word.
+QString defaultGatewayV4(const QString &iface)
+{
+    QFile f(QStringLiteral("/proc/net/route"));
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    QTextStream in(&f);
+    in.readLine(); // header
+    for (QString line = in.readLine(); !line.isNull(); line = in.readLine()) {
+        const QStringList c = line.simplified().split(QLatin1Char(' '));
+        // Iface Destination Gateway Flags ...
+        if (c.size() < 4 || c[0] != iface || c[1] != QLatin1String("00000000")) {
+            continue;
+        }
+        bool ok = false;
+        const quint32 g = c[2].toUInt(&ok, 16);
+        if (!ok || g == 0) {
+            continue;
+        }
+        return QStringLiteral("%1.%2.%3.%4")
+            .arg(g & 0xFF).arg((g >> 8) & 0xFF).arg((g >> 16) & 0xFF).arg((g >> 24) & 0xFF);
+    }
+    return {};
+}
+
+// Nameservers from /etc/resolv.conf (may be a stub resolver like 127.0.0.53).
+QStringList dnsServers()
+{
+    QStringList out;
+    QFile f(QStringLiteral("/etc/resolv.conf"));
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return out;
+    }
+    QTextStream in(&f);
+    for (QString line = in.readLine(); !line.isNull(); line = in.readLine()) {
+        line = line.trimmed();
+        if (line.startsWith(QLatin1String("nameserver"))) {
+            const QStringList p = line.simplified().split(QLatin1Char(' '));
+            if (p.size() >= 2) {
+                out << p[1];
+            }
+        }
+    }
+    return out;
+}
+
+} // namespace
 
 IwdDevice::IwdDevice(ObjectManager *om, const QString &path,
                      const QString &signalAgentPath, QObject *parent)
@@ -123,6 +179,38 @@ void IwdDevice::requestDiagnostics()
         }
         Q_EMIT diagnosticsReady(reply.value());
     });
+}
+
+void IwdDevice::refreshNetworkConfig()
+{
+    const QString iface = name();
+    QVariantMap cfg;
+
+    const QNetworkInterface ni = QNetworkInterface::interfaceFromName(iface);
+    QStringList v4;
+    QStringList v6;
+    for (const QNetworkAddressEntry &entry : ni.addressEntries()) {
+        const QHostAddress ip = entry.ip();
+        if (ip.isNull()) {
+            continue;
+        }
+        const QString withPrefix = ip.toString() + QLatin1Char('/') + QString::number(entry.prefixLength());
+        if (ip.protocol() == QAbstractSocket::IPv4Protocol) {
+            v4 << withPrefix;
+        } else if (ip.protocol() == QAbstractSocket::IPv6Protocol && !ip.isLinkLocal()) {
+            v6 << withPrefix;
+        }
+    }
+
+    cfg.insert(QStringLiteral("ipv4"), v4.join(QStringLiteral(", ")));
+    cfg.insert(QStringLiteral("ipv6"), v6.join(QStringLiteral(", ")));
+    cfg.insert(QStringLiteral("gateway"), defaultGatewayV4(iface));
+    cfg.insert(QStringLiteral("dns"), dnsServers().join(QStringLiteral(", ")));
+
+    if (cfg != m_networkConfig) {
+        m_networkConfig = cfg;
+        Q_EMIT networkConfigChanged();
+    }
 }
 
 void IwdDevice::syncSubInterfaces()

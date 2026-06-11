@@ -35,6 +35,9 @@ class IwdDevice : public QObject
     Q_PROPERTY(IwdStation *station READ station NOTIFY interfacesChanged)
     Q_PROPERTY(IwdAccessPoint *accessPoint READ accessPoint NOTIFY interfacesChanged)
     Q_PROPERTY(bool canDiagnose READ canDiagnose NOTIFY interfacesChanged)
+    // System network config (IP/gateway/DNS). iwd does not manage addressing, so
+    // this is read from the kernel/resolv.conf, refreshed via refreshNetworkConfig().
+    Q_PROPERTY(QVariantMap networkConfig READ networkConfig NOTIFY networkConfigChanged)
 public:
     IwdDevice(ObjectManager *om, const QString &path,
               const QString &signalAgentPath, QObject *parent = nullptr);
@@ -56,6 +59,7 @@ public:
     IwdStation *station() const { return m_station; }
     IwdAccessPoint *accessPoint() const { return m_accessPoint; }
     bool canDiagnose() const;
+    QVariantMap networkConfig() const { return m_networkConfig; }
 
     void setShowHidden(bool show);
 
@@ -63,12 +67,14 @@ public:
     Q_INVOKABLE void setAdapterPowered(bool powered);
     Q_INVOKABLE void setMode(const QString &mode);
     Q_INVOKABLE void requestDiagnostics();
+    Q_INVOKABLE void refreshNetworkConfig();
 
 Q_SIGNALS:
     void deviceChanged();
     void adapterChanged();
     void interfacesChanged();
     void diagnosticsReady(const QVariantMap &data);
+    void networkConfigChanged();
 
 private Q_SLOTS:
     void onInterfaceAdded(const QString &path, const QString &iface, const QVariantMap &props);
@@ -83,6 +89,7 @@ private:
     QString m_path;
     QString m_signalAgentPath;
     bool m_showHidden = false;
+    QVariantMap m_networkConfig;
 
     IwdStation *m_station = nullptr;
     IwdAccessPoint *m_accessPoint = nullptr;

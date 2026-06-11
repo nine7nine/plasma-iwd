@@ -37,11 +37,17 @@ QtObject {
                         + "' networks=" + s.networks.count()
                         + " known=" + rootObj.backend.knownNetworks.count());
 
+            // Exercise the live readout paths too (diagnostics + system net config).
+            s.refreshDiagnostics();
+            dev.refreshNetworkConfig();
+
             s.scan();
             rootObj.scanTimer = Qt.createQmlObject(
                 'import QtQuick; Timer { interval: 4500; running: true; repeat: false }', rootObj);
             rootObj.scanTimer.triggered.connect(function () {
-                console.log("post-scan networks=" + s.networks.count() + " scanning=" + s.scanning);
+                console.log("post-scan networks=" + s.networks.count() + " scanning=" + s.scanning
+                            + " diag=" + Object.keys(s.diagnostics).length
+                            + " ip=" + (dev.networkConfig.ipv4 || ""));
                 Qt.quit();
             });
         });

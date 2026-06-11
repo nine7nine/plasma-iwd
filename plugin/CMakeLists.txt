@@ -22,6 +22,7 @@ target_sources(iwdbackend PRIVATE
 target_link_libraries(iwdbackend PRIVATE
     Qt6::Core
     Qt6::DBus
+    Qt6::Network
     Qt6::Qml
     KF6::I18n
 )
