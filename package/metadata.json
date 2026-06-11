@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "johnstonljordan@gmail.com",
+                "Name": "Jordan Johnston"
+            }
+        ],
+        "Category": "Network",
+        "Description": "Manage Wi-Fi through iwd (iNet Wireless Daemon): scan, connect, known networks, hotspot and more",
+        "Icon": "network-wireless",
+        "Id": "io.github.iwd",
+        "License": "GPL-3.0-or-later",
+        "Name": "iwd Wi-Fi",
+        "Version": "0.1.0",
+        "Website": "https://github.com/"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}
