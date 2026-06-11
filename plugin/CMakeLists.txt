@@ -12,6 +12,7 @@ target_sources(iwdbackend PRIVATE
     networkmodel.cpp
     knownnetworkmodel.cpp
     iwdaccesspoint.cpp
+    iwddpp.cpp
     iwdstation.cpp
     iwddevice.cpp
     agent.cpp

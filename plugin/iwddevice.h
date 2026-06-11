@@ -13,6 +13,7 @@
 #include <QVariantMap>
 
 #include "iwdaccesspoint.h"
+#include "iwddpp.h"
 #include "iwdstation.h"
 
 class ObjectManager;
@@ -34,6 +35,7 @@ class IwdDevice : public QObject
 
     Q_PROPERTY(IwdStation *station READ station NOTIFY interfacesChanged)
     Q_PROPERTY(IwdAccessPoint *accessPoint READ accessPoint NOTIFY interfacesChanged)
+    Q_PROPERTY(IwdDpp *dpp READ dpp NOTIFY interfacesChanged)
     Q_PROPERTY(bool canDiagnose READ canDiagnose NOTIFY interfacesChanged)
     // System network config (IP/gateway/DNS). iwd does not manage addressing, so
     // this is read from the kernel/resolv.conf, refreshed via refreshNetworkConfig().
@@ -58,6 +60,7 @@ public:
 
     IwdStation *station() const { return m_station; }
     IwdAccessPoint *accessPoint() const { return m_accessPoint; }
+    IwdDpp *dpp() const { return m_dpp; }
     bool canDiagnose() const;
     QVariantMap networkConfig() const { return m_networkConfig; }
 
@@ -93,4 +96,5 @@ private:
 
     IwdStation *m_station = nullptr;
     IwdAccessPoint *m_accessPoint = nullptr;
+    IwdDpp *m_dpp = nullptr;
 };

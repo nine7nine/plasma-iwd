@@ -217,6 +217,7 @@ void IwdDevice::syncSubInterfaces()
 {
     const bool hasStation = m_om->hasInterface(m_path, QString::fromLatin1(Iwd::IfaceStation));
     const bool hasAp = m_om->hasInterface(m_path, QString::fromLatin1(Iwd::IfaceAccessPoint));
+    const bool hasDpp = m_om->hasInterface(m_path, QString::fromLatin1(Iwd::IfaceDpp));
     bool changed = false;
 
     if (hasStation && !m_station) {
@@ -238,6 +239,15 @@ void IwdDevice::syncSubInterfaces()
         changed = true;
     }
 
+    if (hasDpp && !m_dpp) {
+        m_dpp = new IwdDpp(m_om, m_path, this);
+        changed = true;
+    } else if (!hasDpp && m_dpp) {
+        m_dpp->deleteLater();
+        m_dpp = nullptr;
+        changed = true;
+    }
+
     if (changed) {
         Q_EMIT interfacesChanged();
     }
@@ -249,7 +259,8 @@ void IwdDevice::onInterfaceAdded(const QString &path, const QString &iface, cons
     if (path != m_path) {
         return;
     }
-    if (iface == QLatin1String(Iwd::IfaceStation) || iface == QLatin1String(Iwd::IfaceAccessPoint)) {
+    if (iface == QLatin1String(Iwd::IfaceStation) || iface == QLatin1String(Iwd::IfaceAccessPoint) ||
+        iface == QLatin1String(Iwd::IfaceDpp)) {
         syncSubInterfaces();
     } else if (iface == QLatin1String(Iwd::IfaceStationDiagnostic) ||
                iface == QLatin1String(Iwd::IfaceApDiagnostic)) {
@@ -262,7 +273,8 @@ void IwdDevice::onInterfaceRemoved(const QString &path, const QString &iface)
     if (path != m_path) {
         return;
     }
-    if (iface == QLatin1String(Iwd::IfaceStation) || iface == QLatin1String(Iwd::IfaceAccessPoint)) {
+    if (iface == QLatin1String(Iwd::IfaceStation) || iface == QLatin1String(Iwd::IfaceAccessPoint) ||
+        iface == QLatin1String(Iwd::IfaceDpp)) {
         syncSubInterfaces();
     } else if (iface == QLatin1String(Iwd::IfaceStationDiagnostic) ||
                iface == QLatin1String(Iwd::IfaceApDiagnostic)) {

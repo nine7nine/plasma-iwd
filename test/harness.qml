@@ -36,6 +36,9 @@ QtObject {
             console.log("station state=" + s.state + " connectedTo='" + s.connectedNetworkName
                         + "' networks=" + s.networks.count()
                         + " known=" + rootObj.backend.knownNetworks.count());
+            // DPP (Easy Connect) readout — properties only, never starts a session.
+            console.log("dpp=" + (dev.dpp ? ("present started=" + dev.dpp.started
+                        + " role='" + dev.dpp.role + "'") : "absent"));
 
             // Exercise the live readout paths too (diagnostics + system net config).
             s.refreshDiagnostics();

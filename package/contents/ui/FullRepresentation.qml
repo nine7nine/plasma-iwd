@@ -21,8 +21,9 @@ PlasmaComponents.Page {
     readonly property var station: rootItem ? rootItem.station : null
     readonly property var device: rootItem ? rootItem.primaryDevice : null
     readonly property var accessPoint: rootItem ? rootItem.accessPoint : null
+    readonly property var dpp: device ? device.dpp : null
 
-    // "networks" | "known" | "hotspot" | "details"
+    // "networks" | "known" | "hotspot" | "details" | "easyconnect"
     property string currentView: "networks"
     property bool hiddenEntryActive: false
 
@@ -51,6 +52,7 @@ PlasmaComponents.Page {
                     case "known": return i18n("Known Networks");
                     case "hotspot": return i18n("Wi-Fi Hotspot");
                     case "details": return i18n("Device Details");
+                    case "easyconnect": return i18n("Easy Connect");
                     default: return i18n("Wi-Fi");
                     }
                 }
@@ -170,6 +172,16 @@ PlasmaComponents.Page {
             accessPoint: full.accessPoint
         }
 
+        // --- Easy Connect (DPP) view ---
+        EasyConnectView {
+            visible: full.currentView === "easyconnect"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            device: full.device
+            station: full.station
+            dpp: full.dpp
+        }
+
         // --- details view ---
         DeviceDetailsView {
             visible: full.currentView === "details"
@@ -212,6 +224,14 @@ PlasmaComponents.Page {
                 visible: full.device && full.device.supportedModes.indexOf("ap") >= 0
                 onClicked: full.currentView = (full.currentView === "hotspot") ? "networks" : "hotspot"
                 PlasmaComponents.ToolTip { text: i18n("Wi-Fi hotspot") }
+            }
+
+            PlasmaComponents.ToolButton {
+                icon.name: "view-barcode-qr"
+                checked: full.currentView === "easyconnect"
+                visible: full.dpp !== null
+                onClicked: full.currentView = (full.currentView === "easyconnect") ? "networks" : "easyconnect"
+                PlasmaComponents.ToolTip { text: i18n("Wi-Fi Easy Connect (QR code)") }
             }
 
             PlasmaComponents.ToolButton {
