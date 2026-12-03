@@ -45,7 +45,7 @@ MouseArea {
         source: "view-refresh-symbolic"
         visible: rootItem && rootItem.station && rootItem.station.scanning
         RotationAnimator on rotation {
-            running: parent.visible
+            running: !!(rootItem && rootItem.station && rootItem.station.scanning)
             from: 0; to: 360
             duration: 1200
             loops: Animation.Infinite
