@@ -96,14 +96,55 @@ void IwdStation::disconnectStation()
                      {}, QStringLiteral("Disconnect"));
 }
 
-void IwdStation::connectHidden(const QString &ssid)
+bool IwdStation::busy() const
 {
-    if (ssid.isEmpty()) {
+    if (m_connectPending) {
+        return true;
+    }
+    const QString s = state();
+    return s == QLatin1String("connecting") || s == QLatin1String("disconnecting")
+        || s == QLatin1String("roaming");
+}
+
+// iwd answers a Connect that arrives mid-attempt by aborting the in-flight
+// association and immediately starting a new one. On iwlwifi that
+// abort-and-retry can race the driver: the retry fails with status 1, the late
+// event from the aborted attempt arrives ("Unexpected connection related
+// event -- is another supplicant running?"), and iwd stays wedged until it is
+// restarted. So never overlap: refuse new requests until the current one has
+// settled. (Network.Connect only replies once the attempt has finished.)
+void IwdStation::connectNetwork(const QString &networkPath)
+{
+    if (networkPath.isEmpty() || busy()) {
         return;
     }
-    m_om->callMethod(m_path, QString::fromLatin1(Iwd::IfaceStation),
-                     QStringLiteral("ConnectHiddenNetwork"), {ssid},
-                     QStringLiteral("Connect to hidden network %1").arg(ssid));
+    const QString name = m_om->property(networkPath, QString::fromLatin1(Iwd::IfaceNetwork),
+                                        QStringLiteral("Name")).toString();
+    trackConnect(m_om->callMethod(networkPath, QString::fromLatin1(Iwd::IfaceNetwork),
+                                  QStringLiteral("Connect"), {},
+                                  QStringLiteral("Connect to %1").arg(name)));
+}
+
+void IwdStation::connectHidden(const QString &ssid)
+{
+    if (ssid.isEmpty() || busy()) {
+        return;
+    }
+    trackConnect(m_om->callMethod(m_path, QString::fromLatin1(Iwd::IfaceStation),
+                                  QStringLiteral("ConnectHiddenNetwork"), {ssid},
+                                  QStringLiteral("Connect to hidden network %1").arg(ssid)));
+}
+
+void IwdStation::trackConnect(QDBusPendingCallWatcher *watcher)
+{
+    m_connectPending = true;
+    Q_EMIT changed();
+    // Context object `this`: if the station goes away first (mode switch,
+    // power off), Qt drops the connection and nothing touches freed memory.
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this] {
+        m_connectPending = false;
+        Q_EMIT changed();
+    });
 }
 
 void IwdStation::refreshDiagnostics()

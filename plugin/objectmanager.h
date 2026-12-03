@@ -22,6 +22,7 @@
 
 #include "dbustypes.h"
 
+class QDBusPendingCallWatcher;
 class QDBusServiceWatcher;
 
 class ObjectManager : public QObject
@@ -44,8 +45,10 @@ public:
     void setProperty(const QString &path, const QString &iface,
                      const QString &name, const QVariant &value);
 
-    // Fire-and-forget method call with optional human-readable failure context.
-    void callMethod(const QString &path, const QString &iface, const QString &method,
+    // Async method call with optional human-readable failure context. Failures
+    // are reported via methodFailed(); callers that need to know when the call
+    // completes can connect to the returned watcher's finished() signal.
+    QDBusPendingCallWatcher *callMethod(const QString &path, const QString &iface, const QString &method,
                     const QVariantList &args = {}, const QString &errorContext = {});
 
 Q_SIGNALS:

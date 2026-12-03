@@ -133,6 +133,19 @@ PlasmaComponents.Page {
             showCloseButton: true
         }
 
+        // NetworkManager is driving iwd for this interface too. Its reaction to a
+        // switch made here (Disconnect + its own autoconnect, mid-handshake) is
+        // what leaves iwd stuck until `systemctl restart iwd`.
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            type: Kirigami.MessageType.Warning
+            visible: full.device !== null && full.device.managedByNetworkManager
+            showCloseButton: true
+            text: i18n("NetworkManager is also managing %1. Switching networks here races with it and can leave iwd stuck until it is restarted. Let only one of them control Wi-Fi.",
+                       full.device ? full.device.name : "")
+        }
+
         // --- "iwd not running" / "no device" placeholder ---
         PlasmaExtras.PlaceholderMessage {
             Layout.fillWidth: true

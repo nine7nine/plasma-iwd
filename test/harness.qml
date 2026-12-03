@@ -51,6 +51,8 @@ QtObject {
                 console.log("post-scan networks=" + s.networks.count() + " scanning=" + s.scanning
                             + " diag=" + Object.keys(s.diagnostics).length
                             + " ip=" + (dev.networkConfig.ipv4 || ""));
+                // Read-only: never calls connectNetwork(), so the live link is untouched.
+                console.log("busy=" + s.busy + " nmManaged=" + dev.managedByNetworkManager);
                 Qt.quit();
             });
         });

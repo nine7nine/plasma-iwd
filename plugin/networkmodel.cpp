@@ -155,21 +155,6 @@ void NetworkModel::refreshRow(int row)
     Q_EMIT dataChanged(idx, idx);
 }
 
-void NetworkModel::connectNetwork(int row)
-{
-    if (row < 0 || row >= m_entries.size()) {
-        return;
-    }
-    const Entry &e = m_entries.at(row);
-    if (e.hidden || e.path.isEmpty()) {
-        return;
-    }
-    const QString name = m_om->property(e.path, QString::fromLatin1(Iwd::IfaceNetwork),
-                                        QStringLiteral("Name")).toString();
-    m_om->callMethod(e.path, QString::fromLatin1(Iwd::IfaceNetwork), QStringLiteral("Connect"),
-                     {}, QStringLiteral("Connect to %1").arg(name));
-}
-
 void NetworkModel::onPropertiesChanged(const QString &path, const QString &iface,
                                        const QVariantMap &changed, const QStringList &invalidated)
 {

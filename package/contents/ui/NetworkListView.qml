@@ -38,13 +38,16 @@ PlasmaComponents.ScrollView {
             highlighted: model.connected
 
             onClicked: {
-                if (model.hidden || !station) {
+                // Ignore clicks while an attempt is in flight: interrupting a
+                // half-finished connect (a double-click, or picking another
+                // network mid-switch) can wedge iwd until it is restarted.
+                if (model.hidden || !station || station.busy) {
                     return;
                 }
-                if (model.connected || model.connecting) {
+                if (model.connected) {
                     station.disconnectStation();
                 } else {
-                    station.networks.connectNetwork(index);
+                    station.connectNetwork(model.path);
                 }
             }
 

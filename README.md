@@ -62,8 +62,42 @@ talking to iwd on the **system** bus and registers the auth + signal-level agent
 ## Requirements
 
 - iwd ≥ 1.29, running, with your user in the `netdev` (or `wheel`) group
+- iwd must be the **only** controller of the interface — see
+  [Running without NetworkManager](#running-without-networkmanager)
 - Plasma 6, KDE Frameworks 6, Qt 6 (Core, DBus, Qml, Quick)
 - Build: CMake ≥ 3.16, extra-cmake-modules, `KF6::I18n`, libplasma
+
+## Running without NetworkManager
+
+If NetworkManager runs with `wifi.backend=iwd` and manages the same device, it reacts
+to every network switch made from this widget with its own Disconnect/Connect in the
+middle of the handshake. On some drivers (seen with iwlwifi) iwd then logs
+`connect-failed, status: 1` and *"Unexpected connection related event -- is another
+supplicant running?"* and stays stuck until `systemctl restart iwd`. The widget shows a
+warning when it detects this setup.
+
+Let iwd handle addressing itself instead. In `/etc/iwd/main.conf` (use
+`NameResolvingService=systemd` instead if you run systemd-resolved):
+
+```ini
+[General]
+EnableNetworkConfiguration=true
+
+[Network]
+NameResolvingService=resolvconf
+```
+
+Then stop NetworkManager (or mark the interface unmanaged in it) and restart iwd:
+
+```sh
+sudo systemctl disable --now NetworkManager NetworkManager-wait-online NetworkManager-dispatcher
+sudo systemctl restart iwd
+sudo resolvconf -u   # openresolv only: take over the resolv.conf NetworkManager left behind
+```
+
+Without that last step openresolv refuses to touch `/etc/resolv.conf`
+("signature mismatch") and DNS stays frozen at NetworkManager's last values. Networks
+whose passwords only NetworkManager knew need to be entered once in the widget.
 
 ## Build & install
 

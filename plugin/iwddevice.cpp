@@ -9,8 +9,11 @@
 #include "iwdstation.h"
 #include "objectmanager.h"
 
+#include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QFile>
 #include <QHostAddress>
 #include <QNetworkInterface>
@@ -66,6 +69,8 @@ QStringList dnsServers()
     return out;
 }
 
+constexpr char NmService[] = "org.freedesktop.NetworkManager";
+
 } // namespace
 
 IwdDevice::IwdDevice(ObjectManager *om, const QString &path,
@@ -79,6 +84,12 @@ IwdDevice::IwdDevice(ObjectManager *om, const QString &path,
     connect(m_om, &ObjectManager::interfaceRemoved, this, &IwdDevice::onInterfaceRemoved);
     connect(m_om, &ObjectManager::propertiesChanged, this, &IwdDevice::onPropertiesChanged);
     syncSubInterfaces();
+
+    auto *nmWatcher = new QDBusServiceWatcher(QString::fromLatin1(NmService), m_om->bus(),
+                                              QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(nmWatcher, &QDBusServiceWatcher::serviceOwnerChanged,
+            this, &IwdDevice::refreshNetworkManagerState);
+    refreshNetworkManagerState();
 }
 
 QString IwdDevice::name() const
@@ -211,6 +222,55 @@ void IwdDevice::refreshNetworkConfig()
         m_networkConfig = cfg;
         Q_EMIT networkConfigChanged();
     }
+}
+
+void IwdDevice::refreshNetworkManagerState()
+{
+    const QString iface = name();
+    if (iface.isEmpty()) {
+        setNmManaged(false);
+        return;
+    }
+
+    QDBusMessage lookup = QDBusMessage::createMethodCall(
+        QString::fromLatin1(NmService), QStringLiteral("/org/freedesktop/NetworkManager"),
+        QString::fromLatin1(NmService), QStringLiteral("GetDeviceByIpIface"));
+    lookup << iface;
+    // Never let a probe D-Bus-activate NetworkManager if it is installed but stopped.
+    lookup.setAutoStartService(false);
+
+    auto *watcher = new QDBusPendingCallWatcher(m_om->bus().asyncCall(lookup), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        QDBusPendingReply<QDBusObjectPath> reply = *w;
+        if (reply.isError()) {
+            // NM not running, or it does not know this interface.
+            setNmManaged(false);
+            return;
+        }
+
+        QDBusMessage get = QDBusMessage::createMethodCall(
+            QString::fromLatin1(NmService), reply.value().path(),
+            QString::fromLatin1(Iwd::IfaceProperties), QStringLiteral("Get"));
+        get << QStringLiteral("org.freedesktop.NetworkManager.Device") << QStringLiteral("Managed");
+        get.setAutoStartService(false);
+
+        auto *w2 = new QDBusPendingCallWatcher(m_om->bus().asyncCall(get), this);
+        connect(w2, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w2) {
+            w2->deleteLater();
+            QDBusPendingReply<QDBusVariant> managed = *w2;
+            setNmManaged(!managed.isError() && managed.value().variant().toBool());
+        });
+    });
+}
+
+void IwdDevice::setNmManaged(bool managed)
+{
+    if (m_nmManaged == managed) {
+        return;
+    }
+    m_nmManaged = managed;
+    Q_EMIT networkManagerChanged();
 }
 
 void IwdDevice::syncSubInterfaces()

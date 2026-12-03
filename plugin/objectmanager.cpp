@@ -233,8 +233,9 @@ void ObjectManager::setProperty(const QString &path, const QString &iface,
     });
 }
 
-void ObjectManager::callMethod(const QString &path, const QString &iface, const QString &method,
-                               const QVariantList &args, const QString &errorContext)
+QDBusPendingCallWatcher *ObjectManager::callMethod(const QString &path, const QString &iface,
+                                                   const QString &method, const QVariantList &args,
+                                                   const QString &errorContext)
 {
     QDBusMessage call = QDBusMessage::createMethodCall(m_service, path, iface, method);
     call.setArguments(args);
@@ -248,4 +249,5 @@ void ObjectManager::callMethod(const QString &path, const QString &iface, const 
             Q_EMIT methodFailed(context, reply.error().message());
         }
     });
+    return watcher;
 }

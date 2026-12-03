@@ -44,7 +44,6 @@ public:
     void setConnectionState(const QString &connectedPath, bool connecting);
 
     Q_INVOKABLE int count() const { return m_entries.size(); }
-    Q_INVOKABLE void connectNetwork(int row);
 
 private Q_SLOTS:
     void onPropertiesChanged(const QString &path, const QString &iface,

@@ -151,7 +151,13 @@ PlasmoidItem {
 
     // Trigger a fresh scan whenever the popup is opened.
     onExpandedChanged: {
-        if (root.expanded && station && Plasmoid.configuration.scanOnOpen && !station.scanning) {
+        if (!root.expanded) {
+            return;
+        }
+        if (primaryDevice) {
+            primaryDevice.refreshNetworkManagerState();
+        }
+        if (station && Plasmoid.configuration.scanOnOpen && !station.scanning) {
             station.scan();
         }
     }

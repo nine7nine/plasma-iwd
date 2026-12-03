@@ -40,6 +40,9 @@ class IwdDevice : public QObject
     // System network config (IP/gateway/DNS). iwd does not manage addressing, so
     // this is read from the kernel/resolv.conf, refreshed via refreshNetworkConfig().
     Q_PROPERTY(QVariantMap networkConfig READ networkConfig NOTIFY networkConfigChanged)
+    // NetworkManager (wifi.backend=iwd) also drives iwd for this interface. Two
+    // controllers race each other on every network switch, so the UI warns.
+    Q_PROPERTY(bool managedByNetworkManager READ managedByNetworkManager NOTIFY networkManagerChanged)
 public:
     IwdDevice(ObjectManager *om, const QString &path,
               const QString &signalAgentPath, QObject *parent = nullptr);
@@ -63,6 +66,7 @@ public:
     IwdDpp *dpp() const { return m_dpp; }
     bool canDiagnose() const;
     QVariantMap networkConfig() const { return m_networkConfig; }
+    bool managedByNetworkManager() const { return m_nmManaged; }
 
     void setShowHidden(bool show);
 
@@ -71,6 +75,7 @@ public:
     Q_INVOKABLE void setMode(const QString &mode);
     Q_INVOKABLE void requestDiagnostics();
     Q_INVOKABLE void refreshNetworkConfig();
+    Q_INVOKABLE void refreshNetworkManagerState();
 
 Q_SIGNALS:
     void deviceChanged();
@@ -78,6 +83,7 @@ Q_SIGNALS:
     void interfacesChanged();
     void diagnosticsReady(const QVariantMap &data);
     void networkConfigChanged();
+    void networkManagerChanged();
 
 private Q_SLOTS:
     void onInterfaceAdded(const QString &path, const QString &iface, const QVariantMap &props);
@@ -87,12 +93,14 @@ private Q_SLOTS:
 
 private:
     void syncSubInterfaces();
+    void setNmManaged(bool managed);
 
     ObjectManager *m_om;
     QString m_path;
     QString m_signalAgentPath;
     bool m_showHidden = false;
     QVariantMap m_networkConfig;
+    bool m_nmManaged = false;
 
     IwdStation *m_station = nullptr;
     IwdAccessPoint *m_accessPoint = nullptr;
